@@ -1,0 +1,50 @@
+name: Build Skun Balance APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Tạo project Android & Build APK
+        run: |
+          mkdir -p app_build
+          cd app_build
+          flutter create --org com.skun --project-name skun_balance_bot --platforms=android .
+          cp ../pubspec.yaml pubspec.yaml
+          cp ../main.dart lib/main.dart
+          python3 - << 'EOF'
+          path = "android/app/src/main/AndroidManifest.xml"
+          txt = open(path, encoding="utf-8").read()
+          perms = """    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+              <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+          """
+          txt = txt.replace("<application", perms + "\n    <application", 1)
+          txt = txt.replace('android:label="skun_balance_bot"', 'android:label="Skun Balance"')
+          open(path, "w", encoding="utf-8").write(txt)
+          EOF
+          flutter pub get
+          flutter build apk --release
+
+      - name: Xuất file APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Skun_Balance_Studio_APK
+          path: app_build/build/app/outputs/flutter-apk/app-release.apk
